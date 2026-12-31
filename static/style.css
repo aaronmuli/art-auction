@@ -1,0 +1,147 @@
+* {
+    box-sizing: border-box;
+    margin: 0
+}
+
+body {
+    font-family: system-ui, sans-serif;
+    background: #faf9f7;
+    color: #1c1b19;
+    line-height: 1.5
+}
+
+header,
+main {
+    max-width: 1080px;
+    margin: auto;
+    padding: 24px 16px
+}
+
+h1,
+h2 {
+    font-family: Georgia, serif;
+    font-weight: 400
+}
+
+header p,
+.muted {
+    color: #6f6b64;
+    font-size: .9rem
+}
+
+.grid {
+    display: grid;
+    gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))
+}
+
+.card {
+    background: #fff;
+    border: 1px solid #e8e5df;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column
+}
+
+.card img {
+    width: 100%;
+    aspect-ratio: 4/5;
+    object-fit: cover;
+    background: #eee
+}
+
+.body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1
+}
+
+.price {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-top: auto
+}
+
+button {
+    font: inherit;
+    background: #1c1b19;
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    padding: 11px 16px;
+    cursor: pointer
+}
+
+button:disabled {
+    background: #bbb6ad;
+    cursor: default
+}
+
+button.plain {
+    background: none;
+    color: #1c1b19
+}
+
+input,
+textarea {
+    font: inherit;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #d5d1c9;
+    border-radius: 6px
+}
+
+label {
+    display: block;
+    font-size: .85rem;
+    margin-top: 12px
+}
+
+dialog {
+    border: 0;
+    border-radius: 12px;
+    padding: 24px;
+    width: min(380px, 92vw);
+    margin: auto
+}
+
+dialog::backdrop {
+    background: #0008
+}
+
+.row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px
+}
+
+.error {
+    color: #a32d1e;
+    font-size: .9rem;
+    min-height: 1.4em
+}
+
+.form {
+    max-width: 460px
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px
+}
+
+td,
+th {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid #e8e5df;
+    font-size: .9rem
+}
+
+.scroll {
+    overflow-x: auto
+}

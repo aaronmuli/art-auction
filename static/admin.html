@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auction Admin</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><h1>Admin</h1><p><a href="/">View the auction</a></p></header>
+<main>
+  <div class="form"><label>Admin password<input id="pw" type="password"></label></div>
+  <form id="add" class="form">
+    <h2 style="margin-top:24px">Add artwork</h2>
+    <label>Title<input name="title" maxlength="80" required></label>
+    <label>Artist<input name="artist" maxlength="60" required></label>
+    <label>Description<textarea name="description" maxlength="500"></textarea></label>
+    <label>Starting price (K)<input name="start_price" type="number" min="1" required></label>
+    <label>Minimum raise (K)<input name="increment" type="number" min="1" value="50" required></label>
+    <label>Days open<input name="days" type="number" min="0.01" max="60" step="any" value="7" required></label>
+    <p class="muted">For less than a day, enter a fraction: minutes ÷ 1440, or hours ÷ 24.<br>
+      20 minutes = 0.0139 · 1 hour = 0.0417 · 12 hours = 0.5 · Shortest: 0.01 (about 14 minutes)</p>
+    <p id="preview" class="muted"></p>
+    <label>Image (JPG, PNG or WEBP, under 10 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+    <div class="row"><button>Publish</button></div>
+    <p id="msg" class="error"></p>
+  </form>
+  <h2>Artworks and highest bidders</h2>
+  <div class="row"><button type="button" id="show">Show / refresh</button></div>
+  <p id="listMsg" class="error"></p>
+  <div class="scroll"><table id="table"></table></div>
+ 
+  <form id="pwForm" class="form">
+    <h2 style="margin-top:24px">Change password</h2>
+    <p class="muted">Enter your current password in the box at the top first.</p>
+    <label>New password (at least 8 characters)<input name="new_password" type="password" minlength="8" maxlength="100" autocomplete="new-password" required></label>
+    <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" required></label>
+    <div class="row"><button>Change password</button></div>
+    <p id="pwMsg" class="error"></p>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const headers = () => ({"X-Admin-Password": $("pw").value});
+$("add").onsubmit = async e => {
+  e.preventDefault();
+  const res = await fetch("/api/admin/artworks", {method: "POST", headers: headers(), body: new FormData(e.target)});
+  if (res.ok) { e.target.reset(); $("msg").textContent = "Published."; }
+  else { const d = (await res.json()).detail; $("msg").textContent = typeof d === "string" ? d : "Check the fields."; }
+};
+async function failure(res) {
+  try { const d = (await res.json()).detail; return typeof d === "string" ? d : "Check the fields."; }
+  catch { return "Something went wrong. Try again."; }
+}
+function cell(tag, content) {
+  const c = document.createElement(tag);
+  c.append(content);
+  return c;
+}
+function action(label, question, method, url) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.style.marginRight = "6px";
+  b.onclick = async () => {
+    if (!confirm(question)) return;
+    b.disabled = true;
+    const res = await fetch(url, {method, headers: headers()});
+    const problem = res.ok ? "" : await failure(res);
+    await list();
+    if (problem) $("listMsg").textContent = problem;
+  };
+  return b;
+}
+async function list() {
+  const res = await fetch("/api/admin/results", {headers: headers()});
+  $("listMsg").textContent = res.ok ? "" : await failure(res);
+  if (!res.ok) { $("table").replaceChildren(); return; }
+  const head = document.createElement("tr");
+  head.append(...["Artwork", "Status", "Bidder", "Email", "Bid", "Actions"].map(t => cell("th", t)));
+  const rows = (await res.json()).map(r => {
+    const open = r.ends_at * 1000 > Date.now();
+    const tr = document.createElement("tr");
+    tr.append(...[r.title, open ? "Open" : "Closed", r.name ?? "No bids", r.email ?? "",
+      r.amount ? "K" + r.amount.toLocaleString("en") : ""].map(v => cell("td", v)));
+    const actions = cell("td", "");
+    if (open) actions.append(action("Close", `Close bidding on "${r.title}" now? The highest bid so far wins.`,
+      "POST", `/api/admin/artworks/${r.id}/close`));
+    actions.append(action("Delete", `Delete "${r.title}" and all its bids? This cannot be undone.`,
+      "DELETE", `/api/admin/artworks/${r.id}`));
+    tr.append(actions);
+    return tr;
+  });
+  $("table").replaceChildren(head, ...rows);
+}
+$("show").onclick = list;
+ 
+$("add").elements.days.oninput = e => {
+  const m = Math.round(e.target.value * 1440);
+  $("preview").textContent = m > 0 ? `Bidding will stay open for ${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h ${m % 60}m.` : "";
+};
+ 
+$("pwForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements, next = f.new_password.value;
+  if (next !== f.repeat.value) { $("pwMsg").textContent = "The new passwords do not match."; return; }
+  const res = await fetch("/api/admin/password", {method: "POST",
+    headers: {...headers(), "Content-Type": "application/json"}, body: JSON.stringify({new_password: next})});
+  if (res.ok) { $("pw").value = next; e.target.reset(); $("pwMsg").textContent = "Password changed."; }
+  else $("pwMsg").textContent = res.status === 422 ? "Use 8 or more letters, numbers or symbols, with no space at either end." : await failure(res);
+};
+</script>
+</body></html>
+ 

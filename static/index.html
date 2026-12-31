@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Art Auction</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><h1>Art Auction</h1><p>Original works. Highest bid when the timer ends wins.</p></header>
+<main><div id="grid" class="grid"></div><p id="status" class="muted">Loading artworks…</p></main>
+
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="dlgTitle"></h2><p id="dlgMin" class="muted"></p>
+    <label>Your bid (K)<input name="amount" type="number" step="1" required></label>
+    <label>Your name<input name="name" minlength="2" maxlength="60" required></label>
+    <label>Email<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+    <p class="muted">Your email is only seen by the organiser.</p>
+    <p id="err" class="error"></p>
+    <div class="row"><button id="send">Place bid</button><button type="button" class="plain" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => "K" + n.toLocaleString("en");
+let works = [], skew = 0, current = null;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function left(end) {
+  let s = end - Math.floor(Date.now() / 1000) - skew;
+  if (s <= 0) return "Closed";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`) + " left";
+}
+function render() {
+  $("grid").replaceChildren(...works.map(a => {
+    const card = el("article", "", "card"), img = el("img"), body = el("div", "", "body");
+    img.src = a.image; img.alt = a.title; img.loading = "lazy";
+    const timer = el("p", left(a.ends_at), "muted"); timer.dataset.end = a.ends_at;
+    const btn = el("button", "Place bid"); btn.dataset.id = a.id;
+    btn.disabled = left(a.ends_at) === "Closed";
+    btn.onclick = () => open(a);
+    body.append(el("h2", a.title), el("p", "by " + a.artist, "muted"), el("p", a.description),
+      el("p", a.top === null ? money(a.start_price) : money(a.top), "price"),
+      el("p", a.bid_count ? `Current bid · ${a.bid_count} bid${a.bid_count > 1 ? "s" : ""}` : "Starting price · no bids yet", "muted"),
+      timer, btn);
+    card.append(img, body);
+    return card;
+  }));
+  $("status").textContent = works.length ? "" : "No artworks listed yet.";
+}
+let last = "";
+async function load() {
+  try {
+    const res = await fetch("/api/artworks");
+    if (!res.ok) throw 0;
+    const data = await res.json();
+    skew = data.now - Math.floor(Date.now() / 1000);
+    works = data.artworks;
+    const sig = JSON.stringify(works);
+    if (sig !== last) { last = sig; render(); } else $("status").textContent = works.length ? "" : "No artworks listed yet.";
+  } catch { $("status").textContent = "Can't reach the server. Retrying…"; }
+}
+function open(a) {
+  current = a;
+  $("dlgTitle").textContent = a.title;
+  $("dlgMin").textContent = "Minimum bid: " + money(a.min_next);
+  const input = $("form").elements.amount;
+  input.min = input.value = a.min_next;
+  $("err").textContent = "";
+  $("dlg").showModal();
+}
+$("cancel").onclick = () => $("dlg").close();
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  $("send").disabled = true;
+  try {
+    const res = await fetch(`/api/artworks/${current.id}/bids`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({...f, amount: Number(f.amount)})
+    });
+    if (res.ok) $("dlg").close();
+    else {
+      const d = (await res.json()).detail;
+      $("err").textContent = typeof d === "string" ? d : "Please check your details.";
+    }
+    await load();
+  } catch { $("err").textContent = "Network problem. Please try again."; }
+  $("send").disabled = false;
+};
+setInterval(() => document.querySelectorAll("[data-end]").forEach(t => {
+  t.textContent = left(+t.dataset.end);
+  if (t.textContent === "Closed") t.nextElementSibling.disabled = true;
+}), 1000);
+setInterval(load, 4000);
+load();
+</script>
+</body></html>
